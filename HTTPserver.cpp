@@ -75,6 +75,9 @@ int main() {
             if (firstSpace != string::npos && secondSpace != string::npos) {
 
                 string path = requestLine.substr(firstSpace + 2, secondSpace - firstSpace - 2);
+                if (path.length() == 0) {
+                    path = "index.html";
+                }
                 FILE* fp = fopen(path.c_str(), "rb");
                 const char* pPath = path.c_str();
                 unsigned int bufferSize = std::filesystem::file_size(pPath);
