@@ -79,17 +79,25 @@ int main() {
                     path = "index.html";
                 }
                 FILE* fp = fopen(path.c_str(), "rb");
-                const char* pPath = path.c_str();
-                unsigned int bufferSize = std::filesystem::file_size(pPath);
-                char* fileBuffer = (char*)malloc(bufferSize);
-                fread(fileBuffer, 1, bufferSize, fp);
-                send(c, "HTTP/1.1 200 OK\r\n", strlen("HTTP/1.1 200 OK\r\n"), 0);
-                char contentLenBuffer[30];
-                sprintf(contentLenBuffer, "Content-Length: %d\r\n\r\n", bufferSize);
-                send(c, contentLenBuffer, strlen(contentLenBuffer), 0);
-                send(c, fileBuffer, bufferSize, 0);
-                free(fileBuffer);
-                fclose(fp);
+                if (fp == NULL) {
+                    const char* notFound = "HTTP/1.1 404 Not Found\r\n"
+                    "Content-Length: 9\r\n\r\n"
+                    "Not found";
+                    send(c, notFound, strlen(notFound), 0);
+                }
+                else{
+                    const char* pPath = path.c_str();
+                    unsigned int bufferSize = std::filesystem::file_size(pPath);
+                    char* fileBuffer = (char*)malloc(bufferSize);
+                    fread(fileBuffer, 1, bufferSize, fp);
+                    send(c, "HTTP/1.1 200 OK\r\n", strlen("HTTP/1.1 200 OK\r\n"), 0);
+                    char contentLenBuffer[30];
+                    sprintf(contentLenBuffer, "Content-Length: %d\r\n\r\n", bufferSize);
+                    send(c, contentLenBuffer, strlen(contentLenBuffer), 0);
+                    send(c, fileBuffer, bufferSize, 0);
+                    free(fileBuffer);
+                    fclose(fp);
+                }
             }
         }
         size_t start = 0;
