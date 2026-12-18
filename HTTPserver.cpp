@@ -1,5 +1,6 @@
 // TCP 粘包/拆包演示 - 服务端
 #define _CRT_SECURE_NO_WARNINGS
+#include "receiver.h"
 #include <winsock2.h>
 #include <iostream>
 #include <string>
@@ -8,6 +9,14 @@
 #undef min
 #pragma comment(lib, "ws2_32.lib")
 using namespace std;
+
+string GETpath(string s) {
+
+    size_t firstSpace = s.find(' ');
+    size_t secondSpace = s.find(' ', firstSpace + 1);
+
+    return s.substr(firstSpace + 2, secondSpace - firstSpace - 2);
+}
 
 int main() {
     WSADATA wsa;
@@ -37,9 +46,65 @@ int main() {
     size_t headerEnd;
     bool finish = false;
     int requestCounts = 0;
+    Receiver receiver(c);
     while(true){
+        string theLine = "";
+        n = receiver.GET(theLine, "\r\n");
+        if(n == 0)
+            break;
+        string path = GETpath(theLine);
+        if (path.length() == 0) {
+            path = "index.html";
+        }
+        FILE* fp = fopen(path.c_str(), "rb");
+        if (fp == NULL) {
+            const char* notFound = "HTTP/1.1 404 Not Found\r\n"
+                "Content-Length: 9\r\n\r\n"
+                "Not found";
+            send(c, notFound, strlen(notFound), 0);
+        }
+        else {
+            unsigned int bufferSize = std::filesystem::file_size(path);
+            char* fileBuffer = (char*)malloc(bufferSize);
+            fread(fileBuffer, 1, bufferSize, fp);
+            send(c, "HTTP/1.1 200 OK\r\n", strlen("HTTP/1.1 200 OK\r\n"), 0);
+            char contentLenBuffer[30];
+            sprintf(contentLenBuffer, "Content-Length: %d\r\n\r\n", bufferSize);
+            send(c, contentLenBuffer, strlen(contentLenBuffer), 0);
+            send(c, fileBuffer, bufferSize, 0);
+            free(fileBuffer);
+            fclose(fp);
+        }
 
+        int contentLength = 0;
+        
+        while(true){
+
+            receiver.GET(theLine, "\r\n");
+
+            if(theLine.length() == 0)
+                break;
+
+            size_t colonPos = theLine.find(':');
+
+            if (colonPos != string::npos) {
+
+                string key = theLine.substr(0, colonPos);
+
+                string value = theLine.substr(colonPos + 1);
+
+                if (key == "Content-Length") {
+                    contentLength = stoi(value);
+                }
+            }
+        }
+        receiver.GET(theLine, contentLength);
+    }
+
+    #if 0
         while (true) {
+            
+            
 
             n = recv(c, buf, sizeof(buf), 0);
 
@@ -153,7 +218,7 @@ int main() {
             std::cout<<requestCounts << "requestCounts \n";
         }
     }
-    
+    #endif
     closesocket(c);
     closesocket(listener);
     WSACleanup();
